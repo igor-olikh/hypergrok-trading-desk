@@ -5,17 +5,18 @@ __pycache__/
 .venv/
 *.log
 
-# Secrets and runtime state: never commit (public repo)
+# Secrets and local desk state belong outside a clone; this is only a backstop.
 .env
 .env.*
 !.env.example
+trading-desk/
+*.sqlite
+*.sqlite3
+
+# IBKR fork: runtime output and screenshots, never commit (public repo)
 logs/
 data/
 reports/
-*.log
-trading-desk/
-*.sqlite
 screenshots/
 screenshot/
 Screenshots/
-*.sqlite3

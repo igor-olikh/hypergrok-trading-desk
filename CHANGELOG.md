@@ -1,5 +1,95 @@
 # Changelog
 
+## 1.11.0 - 2026-12-13
+
++ Cover every documented Hyperliquid action, info request and WebSocket subscription. Trailing stops, TWAPs, scale orders, HIP-4 outcome trading (orders plus split, merge and negate), priority-fee orders, builder-fee orders and rate-limit purchases for the desk's own account are ticket actions with Risk PASS, approval by id, one send and reconciliation. Withdrawals, sends, transfers between balances, sub-accounts, vaults, staking, lending, HIP-3 backstops, account modes, key and builder approvals, referral and profile changes are guided procedures: the desk prepares and explains them, and you perform them in the app or with your own main wallet. A standing mandate covers none of the new ticket actions.
++ Add raw-action examples where an SDK has no method: Python 0.24.1 lacks TWAP, trailing stop, outcome, `agentSendAsset`, `cDeposit2`, `reserveRequestWeight`, `topUpIsolatedOnlyMargin` and `hip3LiquidatorTransfer`; @nktkas/hyperliquid 0.33.3 lacks trailing stop and `cDeposit2`.
++ Document the newer reads and feeds: outcome markets and limits, perp annotations and categories, perp dex status and limits, builder approvals, borrow and lend state, the priority auction, and the `l2`, `pac`, `sac` and `fastAssetCtxs` subscriptions with their decompression.
++ Correct the key wording: the API wallet cannot withdraw or send funds to another wallet, but it can sign some moves inside your own account and spend HYPE or USDC on fees, which the desk leaves to you. "Trade-only" is gone from the README, FAQ, architecture, security and setup text.
++ The Claude Code exchange write gate now asks before trailing stops, outcome actions, raw signing helpers, raw `/exchange` posts, raw action objects and the newer SDK role and deployer methods, and under a standing mandate refuses any order with a priority fee, a builder fee or an outcome asset (35 gate tests).
++ Skills: `hyperliquid-advanced` 1.2.0, `hyperliquid-api-reference` 1.1.0, `hyperliquid-market-data` 1.4.0, `hyperliquid-websocket` 1.1.0, `hyperliquid-orders` 1.2.2, `hyperliquid-positions` 1.2.2, `hyperliquid-account` 1.0.4, `hyperliquid-setup` 1.0.6, `desk-execution-protocol` 1.3.0, `desk-operating-model` 1.3.0, `desk-incident-response` 1.2.2, `hypergrok-bootstrap` 1.0.20. See [Full API coverage - 2026-12-13](docs/PROVENANCE.md#full-api-coverage---2026-12-13).
++ The trading-controls panel now reads "an API wallet in your secret store; it cannot withdraw", and the README keeps only the details the panel leaves out.
+
+## 1.10.3 - 2026-12-13
+
++ Update the optional TypeScript install to viem 2.58.13 after the order, TWAP and WebSocket examples passed strict NodeNext type checking against it. The Python SDK 0.24.1, @nktkas/hyperliquid 0.33.3 and decimal.js 10.6.0 pins are still the latest releases. `hyperliquid-setup` 1.0.5, `hypergrok-bootstrap` 1.0.19.
++ Pin the skills installer to 1.10.1, which lists all seventeen desk skills, and publish with npm 12.2.3 on Node 24.
++ Add an animated trading-controls panel and a star history chart to the README, and re-record the Opening Bell from a live run.
+
+## 1.10.2 - 2026-12-02
+
++ Link npm, the plugin listings and the README to the [HyperGrok product page](https://andrewwilkinson.io/tools/hypergrok/).
+
+## 1.10.1 - 2026-12-02
+
++ Handle interrupted HTTP responses across the market, sizing, account and doctor commands. The CLIs return structured failures when an upstream response is incomplete.
++ Update the optional Python SDK to 0.24.1 and viem to 2.58.8. The Python SDK corrects slippage price precision on HIP-3 perpetuals. Refresh the skills installer and direct Grok Bot users to the pinned bootstrap while the shared template is unavailable.
+
++ Publish and verify the 1.10.0 Grok Bot template on its existing public share.
+
+## 1.10.0 - 2026-11-22
+
++ Search active perpetual markets across Hyperliquid venues with `opening_bell.py --find TEXT`. Returns canonical symbols in one public request, supports JSON and keeps book reads tied to an explicitly selected market.
+
++ Update the public Grok Bot template in place to 1.9.1 and verify its exported bootstrap.
++ Add the tested one-command Claude Code install to the README.
+
+## 1.9.1 - 2026-11-22
+
++ Identify official mainnet and testnet public API origins consistently when a caller uses uppercase hostnames or an explicit HTTPS port 443.
++ Show how to inspect the CLI schema and install just market research. Link the plugin and npm package to Andrew Wilkinson, and expose GitHub Sponsors through the repository and npm.
+
++ Update the public Grok Bot template to 1.9.0 in place on the same link, https://x.ai/bot/NNOcKGP7qdJe8o6OmUMpr, with its exported bootstrap independently read back and matched to the release.
+
+## 1.9.0 - 2026-11-17
+
+A quality sweep across the tools, skills, roles and docs. No approval, key or risk boundary was loosened.
+
++ **Tools.** Opening Bell and the account read print prices below 1 instead of `0.00` (`--coin kPEPE`). An unknown coin now says where to look (`tsla is not listed in the main perp universe; a HIP-3 market needs its DEX prefix, e.g. xyz:TSLA`). Timeouts, refused connections and HTTP 500s read as plain sentences instead of urllib wrapper text. The account read fetches DEXs four at a time (about 3s instead of 9s for 11 DEXs), aligns positions and labels the default mode `STANDARD MODE (abstraction disabled)`. The doctor counts skips separately and fails clearly on a missing `--desk-root`. The stop cost, dataset and mandate tools get clearer sizes, labels and errors.
++ **Exchange-write gate.** It now asks in five cases it missed: a crash inside the gate, a write on any receiver once the text builds or imports an `Exchange` client, `Desk.md` in any letter case, more ways of writing the desk record (`>|`, `rsync`, `shutil`, `appendFile`), and raw `/exchange` posts built from a variable or `urljoin`. `cDeposit2` joins the write list. Every change makes it ask more, never less.
++ **Hyperliquid skills** rechecked against the live API and official docs: book reach, agent-signable staking and abstraction actions (forbidden by desk rule), `modify` converting to post-only, the WebSocket 60-second rule, batch and daily action limits, partial liquidation steps, HIP-4 ids and missing response fields. Details in `docs/PROVENANCE.md`. SDK pins are unchanged and still current.
++ **Desk skills and roles** now agree with each other and with the scripts: the workspace tree, who writes `risk-limits.md` (the Risk Manager, only on the user's own quoted instruction), who journals a mandate suspension (the Trade Reviewer, while the Risk Manager rejects new mandate tickets at once), the eight-item pre-send checklist, and a fresh ticket after an unknown send. The worked example's review now adds up: fees $0.89, funding $0.31 over 17.1h, +$42.05 = +0.87R, with the take-profit placed on its own `-B` ticket.
++ **Docs.** A shorter README with the runtimes beside the Grok Bot start, a tools table and a freshly recorded Opening Bell (`assets/src/record_opening_bell.py` re-records it). `CONTRIBUTING.md` is cut to the rules, checks and release steps.
++ 24 CLI journeys (three new: unknown market, unreachable API, printed output). Skill versions: `desk-execution-protocol` 1.2.1, `desk-incident-response` 1.2.1, `desk-operating-model` 1.2.1, `desk-post-trade-review` 1.1.1, `desk-risk-limits` 1.2.1, `hypergrok-bootstrap` 1.0.15, `hyperliquid-account` 1.0.3, `hyperliquid-advanced` 1.1.2, `hyperliquid-api-reference` 1.0.2, `hyperliquid-market-data` 1.2.3, `hyperliquid-orders` 1.2.1, `hyperliquid-positions` 1.2.1, `hyperliquid-setup` 1.0.3, `hyperliquid-websocket` 1.0.2. Template skill hashes are synced at release.
++ Publish the 1.8.0 native Grok Bot template on a new share, https://x.ai/bot/NNOcKGP7qdJe8o6OmUMpr, with its exported bootstrap independently read back and matched to the release. That share keeps its verified 1.8.0 bootstrap until the template is updated; direct pinned and package installs carry 1.9.0.
+
+## 1.8.0 - 2026-11-16
+
++ Add an opt-in standing mandate, because users who want the desk to place orders without per-ticket approval had no supported way to do so. Before this, the only alternative was to switch the approval gate off entirely. A mandate is a block the user writes in `desk.md`. Its required fields are network, account, markets (a list or `all`), per-trade risk, total open risk, leverage, a daily loss stop, the date written and a fixed acknowledgement sentence. Entries per day and expiry are optional. Its limits are the user's own and may exceed the 1.7.3 ceilings, which remain the defaults for every desk without one. Without a valid block nothing changes: every send needs approval by ticket id. Documented in `docs/STANDING_MANDATE.md` with a plain risk statement.
++ What a mandate keeps: every order still needs a ticket, a Risk PASS against the mandate's limits, an exchange-resting stop with or immediately after entry, one bounded send, reconciliation and a journal entry. The ticket records `authority: standing mandate <written> sha <fingerprint>` and a `mandate check:` line per field. Transfers, withdrawals, bridging, vaults, API wallet and agent approvals, other accounts and networks, dead-man's switches, TWAPs and any change to the mandate stay per-ticket. The desk never writes, widens or renews a mandate and never suggests loosening one.
++ Suspension is kept to the essentials. The mandate's daily loss stop suspends it until 00:00 UTC through a fixed journal line that a rewritten block cannot lift. Deleting the block or writing `standing mandate: revoked` ends it. A rejected order, stale data or a position without a resting stop alerts the user and is handled on that ticket without suspending the mandate. An edited block is re-read and its new values applied.
++ A mandate is honoured only in Claude Code, where the exchange-write hook can check it outside the model. Grok Bot, Cursor, Codex, Gemini CLI and Grok Build keep per-ticket approval because nothing HyperGrok ships there can read a mandate. Each runtime guide, the README, FAQ, ARCHITECTURE, SETUP, the desk rule, `GEMINI.md`, the role files and the affected skills now state the exception instead of the old absolutes.
++ Add `scripts/standing_mandate.py`, a stdlib, read-only, offline validator. It accepts ordinary markdown and value formatting and reports each reading it made. It fails closed on ambiguous values and unknown fields. It ignores a block inside an HTML comment, and treats any line that mentions both "standing mandate" and "revoked" as a revocation. It reports each field as valid, missing, invalid, expired or absent, and marks limits above the default ceilings. It redacts 32-byte hex values and exits non-zero on an invalid, expired, suspended or mismatched mandate. `scripts/desk_doctor.py --desk-root` reports the same verdict and fails on an invalid block.
++ The Claude Code exchange-write gate stays silent instead of asking only when all of these hold: `HYPERGROK_DESK_ROOT` names the desk; the validator reports the mandate in force for the write's network; every write is an order, cancel, modify or leverage call; the scanned text names exactly one network and only the mandate's account; every Exchange or transport construction names its network, because the SDKs default to mainnet; no leverage call sets isolated margin; and the named ticket's latest `RISK | ... | PASS|REJECT` line is PASS and it carries the current fingerprint. Any other write still asks. Silence is not approval; Claude Code's permission rules still decide. The gate now also covers Write, Edit and MultiEdit, and asks before an edit that adds or changes a mandate in `desk.md` and before a Bash command that writes `desk.md`.
++ New fixtures cover the validator, the gate, the doctor and the documented template, and two loopback journeys cover the validator (21 in total). Skill versions: `desk-risk-limits`, `desk-operating-model`, `desk-execution-protocol`, `desk-incident-response`, `desk-trade-lifecycle`, `desk-monitoring`, `hyperliquid-orders` and `hyperliquid-positions` 1.2.0; `desk-strategy-lab` 1.3.0; `desk-post-trade-review` 1.1.0; `hypergrok-bootstrap` 1.0.14. The template skill hashes are synced at release.
++ Refresh release pins and template hashes for 1.8.0. The native Grok Bot share stays on its independently verified 1.7.1 bootstrap; direct pinned and package installs carry 1.8.0.
+
+## 1.7.3 - 2026-11-15
+
++ `scripts/release_bump.py` replaces its files together or not at all: each is staged and renamed into place, and a failed write restores any file already replaced. A failing check still leaves the edits for review. Adapted from the 77TheMob77 fork.
++ The structural check fails an unquoted frontmatter value containing `: ` or ` #`, which strict YAML loaders such as Claude Code's reject, skipping the whole skill. Every shipped skill and role already parses. Idea from the PappaBaloo fork.
++ The FAQ and README state that HyperGrok installs no `hypergrok` binary, sends nothing without a Risk PASS and the user's approval, and makes no profit claim, because posts showing invented commands and returns are circulating.
++ Pin the publish workflow's checkout and setup-node actions to the commits their v4.4.0 tags name.
++ Refresh the public fork review: 120 listed forks, 103 pushed since 1 October, 16 distinct heads ahead of `main`, ten of them new.
++ Refresh release pins and template hashes for 1.7.3. No skill, role or rule content changed; the native Grok Bot share stays on its independently verified 1.7.1 bootstrap, and direct pinned and package installs carry 1.7.3.
+
+## 1.7.2 - 2026-11-12
+
++ The Claude Code exchange-write gate missed writes that a literal `cd`, a shell script, a case-variant `hyperliquid.xyz` host, `ex.order` / `hl.cancel`, or `getattr(..., "order")` kept out of its matcher. Those now ask. A named script that is too large or unreadable to scan asks as well. A 32-byte hex key in a named script path is redacted in the prompt, which still omits the command and the file body. `scripts/desk_doctor.py` previously reported a desk record as clean when it held that key shape with no "private key" label; it now fails the record without printing the value. An account address, commit or bare hash still passes.
++ Correct stale Hyperliquid facts in the API reference and market-data skill. Funding is capped at 0.5% per hour. CEX `predictedFundings` intervals are 1, 4 or 8 hours per coin, or omitted. Mark price uses the median of best bid, best ask and last trade, not the book mid. Market-order notionals follow the four official leverage bands.
++ An incomplete `scripts/account_read.py` total is no longer labelled "at least" when an omitted balance is negative. Prices in the sum are positive, so a negative omitted balance makes the partial total an upper bound ("at most"); mixed signs are printed as incomplete. `equity.bound` is `exact`, `lower`, `upper` or `unknown` in standard mode, and null when the mode is not summed. Zero collateral units stay zero USD when that token has no USDC pair.
++ Add `scripts/account_read.py`, a keyless read of one account across the main perp DEX, every HIP-3 DEX listed by `perpDexs` (such as `xyz`) and spot, because a plain `clearinghouseState` read omits HIP-3 positions and margin. It reports positions and per-DEX equity, converts non-USDC collateral and spot tokens at their USDC pair, and sums total equity only in the standard account mode; shared-collateral modes report the parts with no total. The address comes from `--address` or `HYPERGROK_ACCOUNT`. It shares the read-only `--schema`, `--json` and error contract, and two loopback journeys cover a HIP-3 short, a USDH-collateral DEX, an empty DEX and a unified account. Documented in `docs/ACCOUNT_READ.md`.
++ Publish and independently inspect the 1.7.1 native Grok Bot template on a new share. The 1.7.0 share keeps installing 1.7.0.
++ Refresh release pins and skill hashes for 1.7.2. The native Grok Bot share stays on its independently verified 1.7.1 bootstrap pending an authorized native update; direct pinned and package installs carry this release.
++ Refresh the public fork review: 61 listed repositories, 59 accessible, 73 branches, two new heads. Ignore environment files and local desk state in clones, as forks suggested. Decline to name a third-party weekend reference in the market-data skill. No instruction file changed.
+
+## 1.7.1 - 2026-11-01
+
++ Explain HIP-3 equity readings while the underlying market is closed: distinguish API price references from an official close, pair mark/oracle divergence with liquidity, retain DEX identity and hourly funding history, and preserve zero versus unavailable external rates. Keep observations separate from executable prices and return claims.
++ Refresh release pins and skill hashes. The native Grok Bot share remains on its independently verified 1.7.0 bootstrap pending an authorized native update; direct pinned and package installs carry this release.
+
++ Open the README with release, npm, licence and ecosystem-map badges and animated SVGs generated from `assets/src/build_graphics.py`: an isometric trading floor where a ticket moves from the analysts through risk and your approval to the single writer and Hyperliquid, and a stage diagram lit on the same loop. Both stop under reduced motion, embed their fonts and have stacked phone versions. The banner reads "Your trading desk, fully staffed." Fold the Opening Bell automation and research-history detail into expandable sections.
+
 ## 1.7.0 - 2026-10-25
 
 + Simplify onboarding across the README, setup, role profiles and five runtime guides. Show a real dated Opening Bell capture, put the worked ticket beside its example, and document each runtime's actual roles, rules and hook support. Add release-watching, Discussions and contribution routes with community guidelines.

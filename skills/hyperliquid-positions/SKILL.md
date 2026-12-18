@@ -1,9 +1,9 @@
 ---
 name: hyperliquid-positions
-description: Manage Hyperliquid perp positions and margin from the desk computer - read positions and margin, set leverage and cross/isolated mode, add isolated margin, understand margin tiers and liquidation price, close a position with a reduce-only IOC, and clean up orphaned orders. Write actions are Execution Trader only, on an approved ticket. Use for leverage changes, closes, protection checks and margin questions.
+description: Manage Hyperliquid perp positions and margin from the desk computer - read positions and margin, set leverage and cross/isolated mode, add, remove or top up isolated margin, understand margin tiers and liquidation price, close a position with a reduce-only IOC, and clean up orphaned orders. Write actions are Execution Trader only, on an approved or mandate-covered ticket. Use for leverage changes, closes, protection checks and margin questions.
 license: MIT
 metadata:
-  version: "1.1.1"
+  version: "1.2.2"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -11,14 +11,14 @@ metadata:
 
 # Hyperliquid positions and margin
 
-Reads here are for everyone (Risk Manager first); the write actions (`updateLeverage`, `updateIsolatedMargin`, closes) are Execution Trader only, on a ticket. Order mechanics are in `hyperliquid-orders`.
+Reads here are for everyone (Risk Manager first); the write actions (`updateLeverage`, `updateIsolatedMargin`, closes) are Execution Trader only, on a ticket approved by id or covered by a valid [standing mandate](../../docs/STANDING_MANDATE.md). A mandate covers closes and setting leverage to what the ticket needs; isolated-margin top-ups and margin-mode changes the ticket does not need stay per-ticket. Order mechanics are in `hyperliquid-orders`.
 
 ## Concepts
 
 - **Cross margin** (default): all cross positions share the account's margin, and unrealised PnL counts as margin; liquidation is account-wide. **Isolated margin:** the position has its own margin; only that margin is at risk, and you can add to or remove from it (some markets are `strictIsolated` and refuse removal; HIP-3 markets may be `noCross`).
-- **Leverage** is set per market and per mode with `updateLeverage`; it caps position size against margin, it is not "how much you win". Max leverage is per market and **tiered by notional** (see margin tiers).
+- **Leverage** is set per market and per mode with `updateLeverage`; it caps position size against margin. Max leverage is per market and **tiered by notional** (see margin tiers).
 - **Margin tiers:** each perp has a margin table (`meta.marginTables`, matched to the asset via `marginTableId`) listing notional thresholds and the max leverage allowed above each. Bigger positions get less leverage.
-- **Maintenance margin** is half of the initial margin at the max leverage of the applicable tier (so between 1.25% for a 40x market and 16.7% for a 3x market); liquidation happens when account (cross) or position (isolated) equity falls below maintenance margin, on **mark** price. Large positions are liquidated partially first; the cross liquidation price does not depend on your leverage setting.
+- **Maintenance margin** is half of the initial margin at the max leverage of the applicable tier (so between 1.25% for a 40x market and 16.7% for a 3x market); liquidation happens when account (cross) or position (isolated) equity falls below maintenance margin, on **mark** price. Positions above 100k USDC (10k on testnet) are liquidated 20% at a time first; the cross liquidation price does not depend on your leverage setting.
 - **Liquidation price** is reported by the exchange per position (`liquidationPx`); use that, do not recompute.
 - **Funding** is exchanged every hour between longs and shorts at the market's funding rate; it changes equity while a position is open.
 - **Closing** is an order in the opposite direction with `reduceOnly`. Full close at market: reduce-only IOC at a slippage-bounded price for the live position size.
@@ -47,7 +47,7 @@ curl -sS -X POST $BASE/info -H 'Content-Type: application/json' -d '{"type":"met
                  else ((.marginTables[] | select(.[0]==$id) | .[1].marginTiers) // [{lowerBound:"0.0", maxLeverage:$u.maxLeverage}]) end)}'
 ```
 
-`marginTables` is a list of `[id, {description, marginTiers: [{lowerBound, maxLeverage}, ...]}]` for ids of 50 and above; the tier whose `lowerBound` (position notional in USD) is the largest one at or below your notional applies. Ids below 50 are single-tier tables whose max leverage equals the id and they are **not** listed in `marginTables` (most altcoins), which the snippet handles. Testnet tiers are far tighter than mainnet (BTC drops from 40x above only 10k notional on testnet), which is one reason testnet rehearsals differ from mainnet.
+`marginTables` is a list of `[id, {description, marginTiers: [{lowerBound, maxLeverage}, ...]}]` for ids of 50 and above; the tier whose `lowerBound` (position notional in USD) is the largest one at or below your notional applies. Ids below 50 are single-tier tables whose max leverage equals the id and they are **not** listed in `marginTables` (most altcoins), which the snippet handles. Testnet tiers are far tighter than mainnet (BTC drops from 40x to 25x above only 10k notional on testnet), so a testnet rehearsal does not prove mainnet leverage.
 
 Python equivalents: `info.user_state(ADDR)`, `info.meta()`; the header from `hyperliquid-orders` applies.
 
@@ -71,7 +71,9 @@ Add isolated margin to an existing isolated position (USD amount):
 res = exchange.update_isolated_margin(50.0, "ETH")            # adds 50 USDC of margin to the ETH isolated position
 ```
 
-TypeScript: `await exchange.updateLeverage({ asset: a, isCross: true, leverage: 3 })`; `await exchange.updateIsolatedMargin({ asset: a, isBuy: true, ntli: 50 * 1e6 })` (`ntli` is USD x 1e6).
+A negative amount removes margin (`strictIsolated` markets refuse removal). To aim at a leverage instead of a USD amount, `topUpIsolatedOnlyMargin` sets the isolated margin of an isolated-only position to what that leverage needs; Python 0.24.1 has no method, so use `send_l1({"type": "topUpIsolatedOnlyMargin", "asset": a, "leverage": "3"})` from `hyperliquid-advanced`. Each is its own ticket; a mandate covers none of them beyond what the ticket itself needs.
+
+TypeScript: `await exchange.updateLeverage({ asset: a, isCross: true, leverage: 3 })`; `await exchange.updateIsolatedMargin({ asset: a, isBuy: true, ntli: 50 * 1e6 })` (`ntli` is USD x 1e6, negative removes); `await exchange.topUpIsolatedOnlyMargin({ asset: a, leverage: "3" })`.
 
 ## Close a position (write)
 
@@ -96,7 +98,7 @@ Partial close: pass the reduced size. The position still exists afterwards and *
 
 Clean-up depends on which happened, and reading `clearinghouseState` is what tells you:
 
-- **Full close** (`assetPositions` no longer contains the coin): list `open_orders(ACCOUNT)` and cancel the orphaned TP/SL for that market (their own ticket, or the standing approval in `desk.md`), then confirm the position is gone.
+- **Full close** (`assetPositions` no longer contains the coin): list `open_orders(ACCOUNT)` and cancel the orphaned TP/SL for that market (their own ticket, the standing approval in `desk.md`, or a valid standing mandate), then confirm the position is gone.
 - **Partial close** (the coin is still there at a smaller size): do **not** cancel the protective trigger. A position-tied stop (`sz: "0.0"`, `isPositionTpsl: true`) already covers the smaller size and needs nothing. A fixed-size stop now covers more than the position: place the correctly sized replacement first, confirm it is resting, then cancel the old one, so the remainder is never naked between the two actions.
 
 Never run the orphan sweep on the assumption that a close was total. Confirm it from the exchange first.
@@ -111,6 +113,10 @@ curl -sS -X POST $BASE/info -H 'Content-Type: application/json' -d "{\"type\":\"
 ```
 
 `side` is `B` (buy) or `A` (sell). A long's stop is an `A` trigger below mark with `reduceOnly: true`; a short's is a `B` trigger above mark. Missing, or undersized without being position-tied: report **unprotected** to the Desk Lead (`desk-incident-response` playbook D).
+
+## Outcome holdings
+
+HIP-4 outcome shares are not perp positions: no leverage, margin, funding or liquidation. They appear in `spotClearinghouseState` as `+<encoding>` balances and trade as `#<encoding>`. Their risk is the price paid, and a protective stop does not apply; close by selling the side or merging it back (`hyperliquid-advanced`).
 
 ## Liquidation distance
 

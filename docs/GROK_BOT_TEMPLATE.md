@@ -2,7 +2,25 @@
 
 `template/grok-bot.json` is the release contract for the public **HyperGrok Desk Lead** template. It records the exact public profile, source release, avatar, exported bootstrap skill and complete reviewed release inventory. `templateSkillNames` lists the skills carried by the share; `skills` contains all seventeen files and hashes that setup must install and verify.
 
-**Release state — 2026-10-25:** The [1.7.0 public template](https://x.ai/bot/qgVMePFoWotJTUtl3gkdZ) is published. Its complete exported bootstrap was independently read back in the native UI and matched the reviewed source. Source and package checks are recorded separately. Earlier receipts below apply only to their named releases.
+**Release state - 2026-12-15:** No shared template is published. The 9 December share (`https://x.ai/bot/mdEos5JSffq0MWjqCPsCo`) answered HTTP 404 by 15 December and its publishing Bot is no longer in Andrew's Grok account, the third share in a month lost when its publishing Bot was removed. Grok Bot users install from the [pinned setup prompt](../README.md#start), which reads the same tagged instructions. The manifest is back to `ready-to-publish` and the weekly live check is removed; publish again only deliberately, following the steps below.
+
+**Release state - 2026-12-09:** The 1 December share's publishing Bot was removed in the 2 December fleet cleanup, so a fresh **HyperGrok Desk Lead** Bot was created in Andrew's Grok Bot account and published at a new [public share](https://x.ai/bot/mdEos5JSffq0MWjqCPsCo) from release 1.10.2. Before publishing, the native Context on grok.com showed the manifest description as instructions and exactly one skill, `hypergrok-bootstrap`, with no plugins, memories, routines, files or other shared skills; the account-wide `hypergrok-bootstrap-2` (pinned to 1.10.0) was excluded. The stored skill was read back from the share's skill view in the page, independently of the Bot: its description matches the source exactly, and its body after the rebuilt frontmatter is 9,662 UTF-8 bytes with SHA-256 `7846fa8a19d22c6ebf92f378840fc5405333936a94094bcfb181945fde31f634`, byte-identical to the tagged body. grok.com confirmed **Your Bot was successfully published**, and the logged-out preview then passed `scripts/check_public_template.py --live`. Keep this publishing Bot (hidden, not deleted) so the next release can use **Update template** on the same link. A fresh seven-Bot setup was outside this check.
+
+**Release state - 2026-12-02:** The 1 December share returned HTTP 404 on a fresh anonymous check. Install from the [pinned setup prompt](../README.md#start). The new release awaits a verified native share.
+
+**Release state - 2026-12-01:** The previous share (`https://x.ai/bot/NNOcKGP7qdJe8o6OmUMpr`) returned HTTP 404 from 26 November, and signed in, grok.com reported that Bot as unavailable; its publishing Bot had been deleted. A fresh **HyperGrok Desk Lead** Bot was created in Andrew's Grok Bot account and published at a new [public share](https://x.ai/bot/uc8vfk8qGNPpnkhGM-XCN) from release 1.10.0. Before publishing, the native Context showed the manifest description as instructions and exactly one skill, `hypergrok-bootstrap`, with no plugins, memories, routines, files or other shared skills. The stored skill content was read back through macOS accessibility from the share's skill view, independently of the Bot: its body after the rebuilt frontmatter is 9,662 UTF-8 bytes with SHA-256 `2ef3079ed28dc37cf99817b02d9f1aacde8512596232761dc189ed281e7dfe45`, byte-identical to the tagged body. The logged-out preview then passed `scripts/check_public_template.py --live`. Keep this publishing Bot (hidden, not deleted) so the next release can use **Update template** on the same link. A fresh seven-Bot setup was outside this check.
+
+**Release state - 2026-11-22:** The [public share](https://x.ai/bot/NNOcKGP7qdJe8o6OmUMpr) was updated in place from release commit `2ea3201d72b56c8c776da557cea0c817e972a191`. The native review card showed the 1.10.0 profile. Independent readback of the exported bootstrap matched all 9,662 UTF-8 bytes of the tagged Markdown body (SHA-256 `2ef3079ed28dc37cf99817b02d9f1aacde8512596232761dc189ed281e7dfe45`). The desktop app confirmed publication, and the anonymous preview matched the release description, Add action and existing import deep link. This check verified the share and exported skill. A fresh seven-Bot setup was outside its scope.
+
+**Prior release - 2026-11-22:** The publishing Bot updated the [existing share](https://x.ai/bot/NNOcKGP7qdJe8o6OmUMpr) from tagged commit `5cf2adde19ac3cd6514ea7f58bf7c2d24edb0f27`. Before publication, its Context panel showed the 1.9.1 description and one bootstrap skill. Independent native readback exactly matched the tagged Markdown body (9,657 UTF-8 bytes, SHA-256 `a6456898286e7351d539337e6df55bdf07fb7790331681593537d91d1a1badcb`). The app confirmed publication and returned the same public URL. The anonymous preview then passed the release-description, Add action and matching deep-link checks. A fresh seven-Bot import was outside this publishing check.
+
+**Prior release - 2026-11-17:** The [public template](https://x.ai/bot/NNOcKGP7qdJe8o6OmUMpr) now carries 1.9.0, updated in place on the same link. Its complete exported bootstrap was independently read back in the native template view and matched the reviewed source.
+
+**Prior release - 2026-11-16:** The 1.8.0 template was published on that link. Its complete exported bootstrap was independently read back in the native template view and matched the reviewed source. The earlier 1.7.1 and 1.7.0 shares keep installing their own releases. Earlier receipts below apply only to their named releases.
+
+**Prior release — 2026-11-03:** The [1.7.1 public template](https://x.ai/bot/2GeaOwIsmTEOD_WGzmghC) is published. Its complete exported bootstrap was independently read back in the native UI and matched the reviewed source.
+
+**Prior release — 2026-10-25:** The [1.7.0 public template](https://x.ai/bot/qgVMePFoWotJTUtl3gkdZ) is published. Its complete exported bootstrap was independently read back in the native UI and matched the reviewed source. Source and package checks are recorded separately. Earlier receipts below apply only to their named releases.
 
 The public template carries one `hypergrok-bootstrap` skill. **Add to Grok Bot** imports the Desk Lead and bootstrap; **Start the desk.** fetches the pinned release and installs the full seventeen-skill desk. Grok Bot's share helper limits its inline recipe to 100,000 characters; the full reviewed pack exceeds that limit. Keep the complete instructions in the release instead of shortening them to fit the share.
 
@@ -36,7 +54,7 @@ bash scripts/check.sh
 
 Share the Bot publicly from Grok Bot and copy its `https://x.ai/bot/<id>` link. Change the manifest status to `published`, add that exact URL as `publicShareUrl`, and put the same link in `README.md` and `docs/FAQ.md`. The template validator rejects a published state if the URL is malformed or missing from either public install surface.
 
-Keep the publishing Bot after release: hide it rather than delete it. A share outlives its Bot, and once the Bot is deleted neither the app nor x.ai offers a way to update or unpublish that link, so a stale share keeps installing an old release. With the Bot kept, the next release uses **Update template** in its Share menu and the existing link moves forward. As of 2026-10-13 the Bots behind the 1.4.8, 1.5.0 and 1.6.1 shares have all been deleted, so the next release needs a fresh Bot and link; retiring the 1.4.8 and 1.5.0 links needs xAI support.
+Keep the publishing Bot after release. Use **Hide from sidebar** to put it away. Use **Update template** in the Bot’s Share menu to publish changes to the existing link, or **Delete Template** to turn off the link. Deleting the publishing Bot also deletes its shared template and stops the link from working. [Grok Bot sharing and deletion](https://docs.x.ai/grok-bot/bots)
 
 Inspect the native share's Context panel before publishing: it must contain the reviewed bootstrap instructions and no other skills. Independently read back the stored content to verify its body; a Context entry or a file downloaded to the author's computer does not prove all exported bytes. Verify the exported avatar separately from the publishing Bot's avatar. The public preview must show:
 
@@ -53,7 +71,7 @@ Verify the published preview directly:
 python3 scripts/check_public_template.py --live
 ```
 
-The scheduled **Public Grok Bot template** workflow repeats that check weekly. A failure is a release incident: re-author the public template from the manifest and rerun the workflow. Do not weaken the manifest to match stale public content.
+Run that check after every publish and whenever the link is advertised. Do not weaken the manifest to match stale public content.
 
 ## Evaluate a clean install
 
@@ -73,6 +91,30 @@ The Desk Lead follows `hypergrok-bootstrap`. A passing result has:
 8. this sentence: **Setup stayed read-only: no key requested and no order created or sent.**
 
 Do not describe the template as a zero-interaction installer. **Add to Grok Bot** creates the Desk Lead; **Start the desk.** runs the reviewed setup. The public path is one click and one message.
+
+## Publication verification - 2026-11-17
+
+The public template was updated in place to 1.9.0 from release commit `3ee677a57de63c2129da9f297c30e2a778ce620b`, using the publishing Bot kept from 1.8.0, so the link did not change. The Bot set the manifest description, replaced the shared `hypergrok-bootstrap` skill from the tagged source and staged the update. The staged card on grok.com has no control to publish an update to an existing template; the **Publish** button is on the same card in the Grok Bot desktop app.
+
+Independent native readback opened **View Details → Context → hypergrok-bootstrap** on the staged version before publishing and hashed the complete rendered content. The Context panel held the 1.9.0 description and that one skill. The normalized Markdown body matched the source: 9,657 UTF-8 bytes, SHA-256 `efbc56e12bf72050b0a0a0e1e1306b7965fdced5de46d0d8f8eabb3ee74594a4`. After publishing, the logged-out preview shows the 1.9.0 description and `check_public_template.py --live` passes.
+
+A fresh public import and **Start the desk.** round trip has not been performed for this release. No account read, key provisioning, routine activation or exchange action was used for publication.
+
+## Publication verification - 2026-11-16
+
+The [1.8.0 public template](https://x.ai/bot/NNOcKGP7qdJe8o6OmUMpr) was authored from the 1.8.0 release at commit `0a1f9c0e3a1aae9b2ec10e1ef6976b6ce4e3536b`. The Bot behind the 1.7.1 share could no longer be opened from grok.com, so a fresh Bot and link were used; keep this Bot so the next release can use **Update template**. The publishing Bot has the manifest name, title and description and the default geometric avatar. The template Context panel holds the public description and one skill, `hypergrok-bootstrap`; no plugins, memories or routines are exported.
+
+Independent native readback opened **View Details → Context → hypergrok-bootstrap** in the staged template before publishing and hashed the complete rendered content. The source name and description matched. The normalized Markdown body matched the source: 9,658 UTF-8 bytes, SHA-256 `ac93ae90e94db3f259572029e134ef7eaa618bc0f7cf8479500a3ba089c11067`. The logged-out preview shows **HyperGrok Desk Lead**, the 1.8.0 description and **Add to Grok Bot**.
+
+A fresh public import and **Start the desk.** round trip has not been performed for this release. No account read, key provisioning, routine activation or exchange action was used for publication.
+
+## Publication verification - 2026-11-03
+
+The [1.7.1 public template](https://x.ai/bot/2GeaOwIsmTEOD_WGzmghC) was authored from the 1.7.1 release tag at commit `4acf5434de4161a35dd0cc0106d13959473b199f`. The Bot behind the 1.7.0 share could not be reached from the app or from grok.com, so a fresh Bot and link were used. Keep this Bot so the next release can use **Update template**. The publishing Bot has the manifest name, title and description, a default geometric avatar and one exported `hypergrok-bootstrap` skill. Its Context panel contains the public description and that skill, with no memories and no integrations. The public profile reads "By Andrew".
+
+Independent native readback opened **View Details → Context → hypergrok-bootstrap** before publishing and hashed the complete rendered content. The normalized Markdown body matched the source: 9,450 UTF-8 bytes, SHA-256 `3b71494ff0917fb3b173bbd86bf5324dea905058975040bacfc3720b969e88dd`. The logged-out preview shows the name, the 1.7.1 description and **Add to Grok Bot**.
+
+A fresh public import and **Start the desk.** round trip has not been performed for this release. The source gate and clean pinned installation do not establish native seven-Bot acceptance. No account read, key provisioning, routine activation or exchange action was used for publication.
 
 ## Publication verification - 2026-10-25
 

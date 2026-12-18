@@ -1,9 +1,9 @@
 ---
 name: hyperliquid-market-data
-description: Read live Hyperliquid market data from the desk computer with curl or the Python SDK - mid, mark and oracle prices, order book depth, funding (current, predicted, historical), open interest, volume, candles, perp and spot metadata, margin tiers, and how to save datasets for the strategy lab. Read-only, no key. Use for any market brief, depth read, funding question or data pull.
+description: Read live Hyperliquid market data from the desk computer with curl or the Python SDK - mid, mark and oracle prices, order book depth, funding (current, predicted, historical), open interest, volume, candles, perp and spot metadata, margin tiers, HIP-4 outcome markets, market categories, HIP-3 dex limits, lending reserves, and how to save datasets for the strategy lab. Read-only, no key. Use for any market brief, depth read, funding question or data pull.
 license: MIT
 metadata:
-  version: "1.2.1"
+  version: "1.4.0"
   author: Galleon Labs
   category: hyperliquid
   network-default: mainnet-for-reads
@@ -37,6 +37,8 @@ python3 scripts/opening_bell.py --coin xyz:TSLA --json
 python3 scripts/opening_bell.py --dex xyz --coin TSLA --testnet --json
 ```
 
+Use `python3 scripts/opening_bell.py --find TSLA --json` to search active perp symbols across venues with one public metadata read. Multiple results are distinct markets. Preserve the venue prefix and let the user choose when venue matters.
+
 A HIP-3 snapshot requests `metaAndAssetCtxs` with the explicit DEX and `l2Book` with the canonical prefixed coin from that universe. It retains the metadata's spelling and reports `coin`, `dex`, precision and leverage metadata; unknown, ambiguous or delisted markets fail before the book request. Metadata fields absent from the response are `null`, never invented. `--testnet` selects the official testnet origin; an explicit different `--base-url` is labelled `custom` and included in the source. Read-only discovery does not enable HIP-3 execution or transfer collateral; the desk's opt-in and ticket rules still apply.
 
 ## Prices
@@ -56,7 +58,7 @@ hl '{"type":"metaAndAssetCtxs"}' | jq -r '
   | [$m.name, $e.value.midPx, $e.value.markPx, $e.value.oraclePx, $e.value.funding, $e.value.openInterest, $e.value.dayNtlVlm, $e.value.premium, $m.maxLeverage, $m.szDecimals] | @tsv'
 ```
 
-Fields per asset (same order as `meta.universe`): `midPx`, `markPx`, `oraclePx`, `funding` (**hourly** rate as a decimal: `0.0000125` = 0.00125%/h), `openInterest` (coin units), `dayNtlVlm` (24h USD volume), `premium` (impact bid/ask versus oracle, the input to funding), `prevDayPx`, `impactPxs`. Universe fields: `name`, `szDecimals`, `maxLeverage`, `marginTableId`, `onlyIsolated`/`marginMode`, `isDelisted`.
+Fields per asset (same order as `meta.universe`): `midPx`, `markPx`, `oraclePx`, `funding` (**hourly** rate as a decimal: `0.0000125` = 0.00125%/h), `openInterest` (coin units), `dayNtlVlm` (24h USD volume), `dayBaseVlm` (24h volume in coin units), `premium` (impact bid/ask versus oracle, the input to funding), `prevDayPx`, `impactPxs`. Universe fields: `name`, `szDecimals`, `maxLeverage`, `marginTableId`, `onlyIsolated`/`marginMode`, `isDelisted`.
 
 Python: `meta, ctxs = info.meta_and_asset_ctxs()`.
 
@@ -81,7 +83,7 @@ hl '{"type":"l2Book","coin":"ETH"}' | jq '{time, bids: .levels[0][:5], asks: .le
 
 Up to 20 levels per side; each level is `{px, sz, n}` (`n` = number of orders). Optional `nSigFigs` (2-5) aggregates price levels; `mantissa` (1, 2 or 5) only with `nSigFigs: 5`.
 
-**Twenty levels is a page, not the book.** On a liquid perp those levels stop a few bps from the mid - around 8 bps on ETH and under 3 bps on BTC at normal spreads - so a 25 bps band summed from the default response is whatever the page happened to contain, not the depth within 25 bps. Read the reach before quoting a band: when the side came back with 20 levels and the furthest one is nearer than the band, the number is a floor. To reach further, re-request with `nSigFigs: 4`, which buckets prices coarsely enough to push 20 levels out to roughly 20-25 bps on a major perp (measured live: 82 bps ETH, 25 BTC, 24 HYPE, 20 SOL), and drop to `nSigFigs: 3` when even that stops short. Read each band off the finest page that reaches it - the coarse page moves the band edges by up to one bucket, and its top of book is not the real one - and say which page a figure came from. `scripts/opening_bell.py` is that ladder in code.
+**Twenty levels is a page, not the book.** On a liquid perp those levels stop a few bps from the mid (about 11 bps on ETH and 3 bps on BTC on 2026-11-17), so a 25 bps band summed from the default response is whatever the page happened to contain, not the depth within 25 bps. Read the reach before quoting a band: when the side came back with 20 levels and the furthest one is nearer than the band, the number is a floor. To reach further, re-request with `nSigFigs: 4`. Its bucket is one unit of the price's fourth significant figure, so 20 full levels reach between about 20 and 200 bps depending on the price's leading digits (measured 2026-11-17: 107 bps ETH near 1,817, 30 BTC, 28 HYPE, 27 SOL). Drop to `nSigFigs: 3` when that stops short. Read each band off the finest page that reaches it, because the coarse page moves the band edges by up to one bucket and its top of book is not the real one, and say which page a figure came from. `scripts/opening_bell.py` is that ladder in code.
 
 Depth within a band, the way the Risk Manager and Execution Trader want it:
 
@@ -141,7 +143,7 @@ hl '{"type":"predictedFundings"}' | jq -r '.[] | select(.[0]=="ETH") | .[1][] | 
 
 `fundingHistory` returns hourly rates (up to 500 per call; paginate from the last returned timestamp, retaining overlap and checking duplicates). For research, use `research_dataset.py --with-funding`: actual millisecond timestamps are preserved and coverage is checked by UTC hour bucket. Requests are paced; `--max-pages` bounds funding collection (default 100, range 1-250). A page limit, missing hour or failed read is not a complete dataset.
 
-`predictedFundings` compares venues, and the venue rates are over **different periods**, so never compare them raw. Every coin carries the same three slots in the same order - `BinPerp`, `HlPerp`, `BybitPerp` - but match on the venue name rather than the position, and each slot is either a payload or `null` when the coin is not listed on that venue. Divide `fundingRate` by the payload's own `fundingIntervalHours` to get a per-hour rate. `HlPerp` is always 1; the CEX venues are **4 or 8 depending on the coin**, not a fixed 8: on mainnet on 2026-08-28, BinPerp was 4h for 126 coins and 8h for 63, BybitPerp 4h for 118 and 8h for 69. BTC, ETH and DOGE are all 8h, so an assumed 8 looks right on the majors and is wrong by 2x across most alts. A few BinPerp payloads (19 that day, including `TON`, `MKR` and `IP`) omit `fundingIntervalHours` entirely; treat the interval as unknown and say so rather than defaulting it.
+`predictedFundings` compares venues whose rates cover **different periods**, so never compare them raw. Every coin carries three slots, `BinPerp`, `HlPerp` and `BybitPerp`; match on the venue name, not the position. Each slot is a payload, or `null` when the coin is not listed on that venue. Divide `fundingRate` by the payload's own `fundingIntervalHours` to get a per-hour rate. `HlPerp` is always 1; a CEX interval is 1, 4 or 8 hours depending on the coin, not a fixed 8. On mainnet on 2026-08-28, BinPerp was 4h for 126 coins and 8h for 63, BybitPerp 4h for 118 and 8h for 69. On 2026-11-12, `INIT` was 1h on both BinPerp and BybitPerp, while BTC, ETH and DOGE were still 8h, so an assumed 8 looks right on the majors, is wrong by 2x where the venue is 4h, and by 8x where it is 1h. A few BinPerp payloads omit `fundingIntervalHours` (19 on 2026-08-28; 21 on 2026-11-12, still including `TON`, `MKR` and `IP`). BybitPerp returned `null` for those three on 2026-11-12, which means unlisted, not a missing interval. Report a missing interval as unknown; never default it.
 
 Funding is paid every hour at `size x oracle price x hourly rate`; longs pay shorts when positive. Python: `info.funding_history(coin, start_ms)`.
 
@@ -158,7 +160,30 @@ Spot pairs are named `PURR/USDC` or `@<index>` on the API (the app shows `HYPE/U
 
 ## HIP-3 builder perps
 
-Other perp dexs exist beside the main one: `hl '{"type":"perpDexs"}'` lists them; coins are named `dex:COIN`, and `meta`, `metaAndAssetCtxs`, `clearinghouseState` accept `"dex": "<name>"`. The desk uses the default dex unless the user says otherwise.
+Other perp dexs exist beside the main one: `hl '{"type":"perpDexs"}'` lists them (the first entry is `null`, the main dex); coins are named `dex:COIN`, and `meta`, `metaAndAssetCtxs`, `allMids`, `clearinghouseState` accept `"dex": "<name>"`. An unknown dex name returns HTTP 500. The desk uses the default dex unless the user says otherwise.
+
+Per-dex state: `{"type":"perpDexStatus","dex":"xyz"}` gives `totalNetDeposit` (`""` is the main dex); `{"type":"perpDexLimits","dex":"xyz"}` gives the open-interest caps and `coinToOiCap` per market; `perpsAtOpenInterestCap` lists markets at their cap, where orders that add open interest are rejected.
+
+## Categories and descriptions
+
+`{"type":"perpCategories"}` returns `[coin, category]` pairs (`crypto`, `stocks`, `commodities`, `indices` and so on); `perpConciseAnnotations` adds keywords; `{"type":"perpAnnotation","coin":"xyz:TSLA"}` returns the deployer's description and display name, or `null` (BTC was `null` on 2026-12-13). Use them to find markets; they say nothing about the oracle's quality or a market's liquidity.
+
+## HIP-4 outcome markets
+
+```bash
+hl '{"type":"outcomeMeta"}' | jq '.outcomes[] | select(.name=="Recurring") | {outcome, description, sides: [.sideSpecs[].name], quoteToken}'
+hl '{"type":"outcomeMeta"}' | jq '.questions[] | {question, description, namedOutcomes, fallbackOutcome}'
+hl '{"type":"l2Book","coin":"#700480"}' | jq '{time, bid: .levels[0][0], ask: .levels[1][0]}'
+hl '{"type":"settledOutcome","outcome":95}'
+```
+
+The coin for outcome `o`, side `s` is `#<10 x o + s>`; its order asset id is `100000000` plus that number. `allMids`, `l2Book`, `recentTrades` and the `fastAssetCtxs` and `sac` streams carry `#` coins. Recurring markets carry their rule in `description`: `class:priceBinary|underlying:BTC|expiry:20261214-0600|targetPrice:48421|period:1d` settles Yes when the interpolated mark price at expiry is at least the target ([contract specifications](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/contract-specifications)). A `priceBucket` question has three named outcomes for below, between and above its two thresholds. Template markets name their template (`outcomeTemplates` has the wording and settlement source). `settledOutcome` returns the spec, `settleFraction` and `details`; `outcomeMetaUpdates` streams creations and settlements.
+
+Prices are quote tokens per share, between 0 and 1. A side's mid of 0.34 is a market price, not a probability the desk endorses; because the books are merged, the two sides' mids sum to 1. On 2026-12-13 mainnet listed 297 outcomes and 20 questions; observed outcome prices had at most 5 decimals and sizes were whole numbers. The docs give no outcome tick or minimum-size rule, so read the book and treat a precision rejection as a REJECT, not a reason to guess again.
+
+## Other public reads
+
+`{"type":"allBorrowLendReserveStates"}` (or `borrowLendReserveState` with a `token` index) gives each lending reserve's borrow and supply rates, utilisation, LTV and totals; `tokenDetails` (with a `tokenId`) gives a token's supply and deploy details; `gossipPriorityAuctionStatus`, `perpDeployAuctionStatus` and `spotPairDeployAuctionStatus` report the priority and deploy auctions. The API reference lists every request type.
 
 ## Brief format
 
@@ -166,13 +191,21 @@ Use the block in `agents/market-analyst.md`: sources and time on the first line,
 
 ## Rate limits
 
-REST shares an IP budget of 1200 weight per minute. `allMids`, `l2Book`, `clearinghouseState`, `orderStatus`, `spotClearinghouseState` and `exchangeStatus` cost 2; `userRole` costs 60; other documented `/info` requests cost 20. History/list endpoints add weight per 20 returned items, and `candleSnapshot` per 60 candles. Batch questions, pace pagination, and prefer `hyperliquid-websocket` for continuous data. HTTP 429 means back off; see the official rate-limit page before sizing a collector.
+REST shares an IP budget of 1200 weight per minute. `allMids`, `l2Book`, `clearinghouseState`, `orderStatus`, `spotClearinghouseState` and `exchangeStatus` cost 2; `userRole` costs 60; other documented `/info` requests cost 20. History/list endpoints add weight per 20 returned items, and `candleSnapshot` per 60 candles. Pace pagination and prefer `hyperliquid-websocket` for continuous data. HTTP 429 means back off; read the official rate-limit page before sizing a collector.
 
 ## Pitfalls
 
 - Reporting a number without the request type, network and UTC time.
 - Treating `funding` as an 8h or daily rate; it is hourly.
-- Comparing `predictedFundings` venues without dividing each by its own `fundingIntervalHours`, or assuming the CEX venues are 8h when most coins are 4h.
+- Comparing `predictedFundings` venues without dividing each by its own `fundingIntervalHours`, or assuming the CEX venues are 8h when most listed coins are 4h and a coin can be 1h.
 - Reading a book once and calling it "the depth" ten minutes later.
 - Forgetting spot `@index` naming and base-token `szDecimals`.
 - Expecting deep history at fine intervals; only the latest 5000 candles per interval exist, so pick the interval to fit the lookback.
+
+### HIP-3 equities while the underlying market is closed
+
+- **Price reference:** `oraclePx` is the deployer's oracle reference, and `prevDayPx` is the API's previous-day reference. Neither field establishes the underlying share's official exchange close. Label `markPx / prevDayPx - 1` as the perp's 24h change against `prevDayPx`, never "since Friday's close". An exchange-close comparison needs a separately sourced official close, its session/date and timestamp; otherwise report it unavailable. Name the price field, DEX-prefixed coin, network and UTC observation time.
+- **Mark/oracle and liquidity:** Report `(markPx / oraclePx - 1) x 10000` in bps only with a positive oracle and both fields present, alongside `dayNtlVlm`. This observed divergence is distinct from the API's impact-price `premium` used in funding. Zero or thin volume warrants checking the timestamped `l2Book` and `recentTrades`; a large divergence alone proves neither an executable price nor a stale mark. Do not infer an underlying stock move from it.
+- **Market identity:** The same ticker on two DEXs represents separate markets with their own books, oracle definitions and funding settings. Query `metaAndAssetCtxs` with the explicit `dex`, and `fundingHistory` with the canonical `dex:COIN`; retain that prefix in every comparison. A ticker alone does not identify the funding rate.
+- **Funding window:** For a weekend or other closed-market question, read several completed hourly `fundingHistory` rows with their UTC times, rather than presenting one current `funding` value as the period's rate. Show the hourly decimals and any simple annualisation (`rate x 24 x 365`, multiply by 100 for percent) separately; annualisation extrapolates that observation and predicts no future payment or return. Retain missing hours as gaps.
+- **External zero rates:** Preserve a venue's reported `0` and distinguish it from `null`, missing or stale data. Check the venue's documented schedule and field semantics before labelling it actual zero accrual, a non-accruing interval or unreported funding. If that evidence is unavailable, say "reported zero; accrual/reporting status unverified". Do not replace every weekend zero with "no accrual" or compare rates whose intervals are unknown.

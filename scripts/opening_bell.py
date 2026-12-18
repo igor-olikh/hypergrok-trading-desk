@@ -15,10 +15,22 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from decimal import Decimal, DecimalException, InvalidOperation
+from http.client import HTTPException
 
-from cli_contract import ReadOnlyParser, add_network_arguments, describe, emit_error, market_selection, network_settings
+from cli_contract import (
+    MAINNET,
+    ReadOnlyParser,
+    add_network_arguments,
+    describe,
+    emit_error,
+    failure_text,
+    market_selection,
+    network_label,
+    network_settings,
+    price,
+)
 
-DEFAULT_BASE_URL = "https://api.hyperliquid.xyz"
+DEFAULT_BASE_URL = MAINNET
 USER_AGENT = "hypergrok-opening-bell/1.0"
 BANDS_BPS = (5, 10, 25)
 # `l2Book` returns at most this many price levels per side, at whatever price
@@ -41,8 +53,14 @@ def post_info(base_url: str, payload: dict, timeout: float = 15.0, user_agent: s
         headers={"Content-Type": "application/json", "User-Agent": user_agent},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        raise
+    except HTTPException as exc:
+        raise OSError("the API returned an incomplete or invalid HTTP response") from exc
 
 
 def read_json(path: str):
@@ -211,8 +229,13 @@ def resolve_coin(meta_and_contexts, requested: str, dex: str | None = None) -> s
     matches = [asset.get("name") for asset in universe
                if isinstance(asset, dict) and isinstance(asset.get("name"), str)
                and asset["name"].casefold() == target.casefold()]
-    if len(matches) != 1:
-        raise ValueError(f"{target} is not a unique market in the selected perp universe")
+    if target in matches:
+        matches = [target]  # An exact spelling wins over a case-insensitive twin.
+    if not matches:
+        where = f"on the {dex} DEX" if dex else "in the main perp universe; a HIP-3 market needs its DEX prefix, e.g. xyz:TSLA"
+        raise ValueError(f"{target} is not listed {where}. Use --find {requested} to search all perp venues.")
+    if len(matches) > 1:
+        raise ValueError(f"{target} matches more than one market ({', '.join(matches)}); use the exact spelling")
     coin = matches[0]
     if dex and not coin.startswith(dex + ":"):
         raise ValueError("market does not belong to the selected DEX")
@@ -318,6 +341,32 @@ def read_market(coin: str, base_url: str, timeout: float, fixture_dir: str | Non
     return meta, resolve_coin(meta, coin, dex)
 
 
+def find_markets(query: str, base_url: str, timeout: float, fixture_dir: str | None, dex: str | None) -> dict:
+    """Search canonical perp symbols without choosing a venue or reading a book."""
+    payload = (read_json(os.path.join(fixture_dir, "allPerpMetas.json")) if fixture_dir
+               else post_info(base_url, {"type": "allPerpMetas"}, timeout, USER_AGENT))
+    if not isinstance(payload, list) or not payload:
+        raise ValueError("allPerpMetas returned no venue metadata")
+    matches = []
+    for venue in payload:
+        # Live servers return metadata directly. The API reference also shows
+        # a [metadata, contexts] pair for each venue.
+        meta = venue[0] if isinstance(venue, list) and len(venue) == 2 else venue
+        if not isinstance(meta, dict) or not isinstance(meta.get("universe"), list):
+            raise ValueError("allPerpMetas returned invalid venue metadata")
+        for asset in meta["universe"]:
+            if not isinstance(asset, dict) or not isinstance(asset.get("name"), str):
+                raise ValueError("allPerpMetas returned an unnamed market")
+            symbol = asset["name"]
+            venue_name, _, _ = symbol.rpartition(":")
+            if not asset.get("isDelisted") and query.casefold() in symbol.casefold() and (not dex or dex == venue_name):
+                matches.append(symbol)
+    return {"schema_version": 1, "mode": "read-only", "network": "fixture" if fixture_dir else network_label(base_url),
+            "query": query, "markets": sorted(matches),
+            "source": {"request": "allPerpMetas", "base_url": None if fixture_dir else base_url,
+                       "retrieved_at": datetime.now(timezone.utc).isoformat()}}
+
+
 def fetch_snapshot(coin: str, base_url: str, timeout: float, fixture_dir: str | None = None, dex: str | None = None) -> dict:
     meta, coin = read_market(coin, base_url, timeout, fixture_dir, dex)
     if fixture_dir:
@@ -325,7 +374,7 @@ def fetch_snapshot(coin: str, base_url: str, timeout: float, fixture_dir: str | 
         network = "fixture"
     else:
         pages = fetch_books(coin, base_url, timeout)
-        network = "mainnet" if base_url == DEFAULT_BASE_URL else "testnet" if base_url == "https://api.hyperliquid-testnet.xyz" else "custom"
+        network = network_label(base_url)
     snapshot = build_snapshot(meta, pages, coin, network)
     snapshot["source"]["base_url"] = base_url
     return snapshot
@@ -353,17 +402,17 @@ def source_note(row: dict) -> str:
 
 
 def render(snapshot: dict) -> str:
-    price = snapshot["prices"]
+    prices = snapshot["prices"]
     funding = snapshot["funding"]
     activity = snapshot["activity"]
     book = snapshot["book"]
     lines = [
-        f"HYPERGROK OPENING BELL — {snapshot['market']}",
+        f"HYPERGROK OPENING BELL · {snapshot['market']}",
         f"READ ONLY · {snapshot['network'].upper()} · {snapshot['source']['observed_at']}",
         "Sources: Hyperliquid /info metaAndAssetCtxs + l2Book",
         "",
-        f"Price       mid {Decimal(price['book_mid']):,.2f} · mark {Decimal(price['mark']):,.2f} · oracle {Decimal(price['oracle']):,.2f}",
-        f"24h change  {Decimal(price['change_24h_pct']):+,.2f}%",
+        f"Price       mid {price(Decimal(prices['book_mid']))} · mark {price(Decimal(prices['mark']))} · oracle {price(Decimal(prices['oracle']))}",
+        f"24h change  {Decimal(prices['change_24h_pct']):+,.2f}%",
         f"Funding     {Decimal(funding['hourly_pct']):+,.5f}%/h · {Decimal(funding['annualized_simple_pct']):+,.2f}% annualized (simple)",
         f"Open int.   {compact(Decimal(activity['open_interest_base']))} {snapshot['market'].removesuffix('-PERP')} · {compact(Decimal(activity['open_interest_usd']), '$')}",
         f"24h volume  {compact(Decimal(activity['volume_24h_usd']), '$')}",
@@ -396,13 +445,19 @@ def render(snapshot: dict) -> str:
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = ReadOnlyParser(description=__doc__, machine_readable="--json" in argv or "--schema" in argv)
-    parser.add_argument("--coin", default="ETH", help="perp coin, e.g. ETH, kPEPE or xyz:TSLA")
+    selector = parser.add_mutually_exclusive_group()
+    selector.add_argument("--find", metavar="TEXT", help="find active perp symbols across venues, without fetching a book")
+    selector.add_argument("--coin", default="ETH", help="perp coin, e.g. ETH, kPEPE or xyz:TSLA")
     parser.add_argument("--dex", help="explicit HIP-3 DEX; also inferred from a prefixed coin")
     add_network_arguments(parser)
     parser.add_argument("--fixture-dir", help=argparse.SUPPRESS)
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
     args = parser.parse_args(argv)
     if args.schema:
+        if args.find is not None:
+            print(json.dumps(describe("opening_bell", {"markets": "sorted canonical perp symbols; empty when none match",
+                "query": "search text", "source": "API origin and request", "network": "mainnet | testnet | custom | fixture"}), indent=2))
+            return 0
         print(json.dumps(describe("opening_bell", {
             "schema_version": 1, "mode": "read-only", "network": "mainnet | testnet | custom | fixture",
             "coin": "canonical metadata name", "dex": "DEX name or empty string", "market": "<coin>-PERP",
@@ -414,14 +469,23 @@ def main(argv=None) -> int:
         }), indent=2))
         return 0
     base_url, _ = network_settings(args, parser)
-    coin, dex = market_selection(parser, args.coin, args.dex)
+    coin, dex = market_selection(parser, args.find if args.find is not None else args.coin, args.dex)
     try:
+        if args.find is not None:
+            report = find_markets(coin, base_url, args.timeout, args.fixture_dir, dex)
+            if args.json:
+                print(json.dumps(report, indent=2))
+            else:
+                print(f"{len(report['markets'])} matching perp markets on {report['network']} for {coin}")
+                for symbol in report["markets"]:
+                    print(symbol)
+            return 0
         snapshot = fetch_snapshot(coin, base_url, args.timeout, args.fixture_dir, dex)
     except (OSError, ValueError, KeyError, TypeError, DecimalException, OverflowError) as exc:
         if args.json:
-            emit_error("source_unavailable", str(exc))
+            emit_error("source_unavailable", failure_text(exc))
         else:
-            print(f"Opening Bell unavailable: {exc}", file=sys.stderr)
+            print(f"Opening Bell unavailable: {failure_text(exc)}", file=sys.stderr)
         return 1
     print(json.dumps(snapshot, indent=2, sort_keys=True) if args.json else render(snapshot))
     return 0

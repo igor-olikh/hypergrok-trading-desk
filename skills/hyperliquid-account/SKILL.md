@@ -1,9 +1,9 @@
 ---
 name: hyperliquid-account
-description: Read a Hyperliquid account from the desk computer - positions and margin, spot balances, open orders including trigger details, fills, funding paid, ledger updates, order status by oid or cloid, historical orders, portfolio history, fee tier and rate-limit budget - with curl and Python SDK examples. Read-only, needs only the account address. Use for sizing inputs, book checks, reconciliation and reviews.
+description: Read a Hyperliquid account from the desk computer - positions and margin, spot balances, open orders including trigger details, fills, funding paid, ledger updates, order status by oid or cloid, historical orders, portfolio history, fee tier, rate-limit budget, builder approvals, staking, lending, outcome balances, sub-accounts and vaults - with curl and Python SDK examples. Read-only, needs only the account address. Use for sizing inputs, book checks, reconciliation and reviews.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.4"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -41,7 +41,7 @@ hl "{\"type\":\"clearinghouseState\",\"user\":\"$ADDR\"}" | jq '{
 
 Python: `info.user_state(ADDR)`. `szi` is signed size; `leverage` is `{type: cross|isolated, value, rawUsd?}`; `crossMarginSummary` mirrors `marginSummary` for the cross portion. Margin ratio for a book check: `crossMaintenanceMarginUsed / crossMarginSummary.accountValue` (`marginSummary` also counts isolated margin).
 
-Read the account's abstraction mode first: `{"type":"userAbstraction","user":ADDR}` returns `default`, `disabled`, `unifiedAccount`, `portfolioMargin` or `dexAbstraction`. Record it with the sizing inputs. The separate spot/perp balance model must not be assumed for unified, portfolio-margin or DEX-abstraction accounts. Check the mode's documented collateral basis and relevant account states, and compare with `activeAssetData` for trading capacity. Do not add spot USDC to perp equity or use `spot total - hold` as universal free margin: collateral can be shared, and a balance alone does not establish capacity. If the mode's equity or margin interpretation cannot be verified, report it as unavailable and reject new risk.
+Read the account's abstraction mode first: `{"type":"userAbstraction","user":ADDR}` returns `default`, `disabled`, `unifiedAccount`, `portfolioMargin` or `dexAbstraction`. Record it with the sizing inputs. The separate spot/perp balance model must not be assumed for unified, portfolio-margin or DEX-abstraction accounts: unified and portfolio-margin accounts show all balances and holds in `spotClearinghouseState`, and their per-DEX `clearinghouseState` is not meaningful by itself. Check the mode's documented collateral basis and compare with `activeAssetData` for trading capacity. Do not add spot USDC to perp equity or use `spot total - hold` as universal free margin: collateral can be shared, and a balance alone does not establish capacity. If the mode's equity or margin interpretation cannot be verified, report it as unavailable and reject new risk.
 
 ## Spot balances
 
@@ -49,7 +49,7 @@ Read the account's abstraction mode first: `{"type":"userAbstraction","user":ADD
 hl "{\"type\":\"spotClearinghouseState\",\"user\":\"$ADDR\"}" | jq '.balances[] | {coin, token, total, hold, entryNtl}'
 ```
 
-Python: `info.spot_user_state(ADDR)`. `hold` is the amount locked in open orders.
+Python: `info.spot_user_state(ADDR)`. `hold` is the amount locked in open orders. HIP-4 outcome shares appear here as `+<encoding>` balances; their orders and fills use the `#<encoding>` coin.
 
 ## Open orders
 
@@ -115,9 +115,18 @@ Per-market account data (leverage setting, available to trade, max trade sizes) 
 
 To verify signing scope, query `userRole` for the public **API wallet** address separately: require `role: agent` with `data.user` equal to the ticket's account, on the ticket's network, and check its unexpired approval in `extraAgents`. Record those fresh reads before sending. A successful unsigned `/info` account query works without a key and cannot attest to an API wallet's authority.
 
-## Sub-accounts and vaults (read only on this desk)
+## Sub-accounts, vaults, staking, lending and builders
 
-`{"type":"subAccounts","user":ADDR}` lists sub-accounts with their states; `{"type":"userVaultEquities","user":ADDR}` lists vault deposits; `{"type":"vaultDetails","vaultAddress":"0x..."}` describes a vault. The desk reads these for completeness and does not move funds between them.
+These reads confirm a guided procedure before and after the user performs it (`hyperliquid-advanced`); the desk itself never moves funds between these balances.
+
+| Read | Body | Shows |
+| --- | --- | --- |
+| Sub-accounts | `{"type":"subAccounts","user":ADDR}` | each sub-account with its perp and spot state |
+| Vaults | `{"type":"userVaultEquities","user":ADDR}`, `{"type":"vaultDetails","vaultAddress":"0x..."}` | deposits and equity; a vault's terms and followers |
+| Staking | `delegations`, `delegatorSummary`, `delegatorHistory`, `delegatorRewards` with `user` | delegated HYPE, pending withdrawals, history and rewards |
+| Lending | `{"type":"borrowLendUserState","user":ADDR}` | supplied and borrowed balances per token, `health`, `healthFactor` |
+| Builders | `{"type":"approvedBuilders","user":ADDR}`, `{"type":"maxBuilderFee","user":ADDR,"builder":"0x..."}` | approved builders and each cap in tenths of a basis point |
+| Referral | `{"type":"referral","user":ADDR}` | referrer, rewards and builder fees earned |
 
 ## Book check recipe (Risk Manager)
 

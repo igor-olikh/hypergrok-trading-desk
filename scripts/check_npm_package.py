@@ -14,8 +14,9 @@ import re
 import sys
 import tarfile
 
+from check_manifests import PRODUCT_HOMEPAGE, REPOSITORY
+
 NAME = "hypergrok-trading-desk"
-REPOSITORY = "https://github.com/galleonlabs/hypergrok-trading-desk"
 ROOT_FILES = (
     "AGENTS.md", "ATTRIBUTION.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GEMINI.md",
     "LICENSE", "README.md", "SECURITY.md", "SETUP.md", "plugin.json", "skills/README.md",
@@ -28,21 +29,23 @@ MANIFESTS = (
 )
 RESOURCES = (
     "assets/mascot.jpg", "assets/mascot-320.jpg", "assets/opening-bell.gif", "rules/hypergrok-team.mdc",
-    "template/grok-bot.json", "docs/ARCHITECTURE.md", "docs/FAQ.md",
+    "template/grok-bot.json", "docs/ACCOUNT_READ.md", "docs/ARCHITECTURE.md", "docs/FAQ.md",
     "docs/FORK_REVIEW.md", "docs/GROK_BOT_TEMPLATE.md", "docs/PROVENANCE.md",
-    "docs/RESEARCH_DATASETS.md", "docs/STOP_COST.md", "docs/hyperliquid-claude-code.md",
+    "docs/RESEARCH_DATASETS.md", "docs/STANDING_MANDATE.md", "docs/STOP_COST.md", "docs/hyperliquid-claude-code.md",
     "docs/hyperliquid-codex.md", "docs/hyperliquid-cursor.md", "docs/hyperliquid-gemini-cli.md",
     "docs/hyperliquid-grok-build.md", "assets/ticket-hg-20260816-01.png",
+    "assets/hero.svg", "assets/hero-mobile.svg", "assets/desk-flow.svg", "assets/desk-flow-mobile.svg",
+    "assets/controls.svg", "assets/controls-mobile.svg",
     "hooks/exchange-write-gate.json", "hooks/exchange_write_gate.py",
     "hooks/ibkr_write_gate.py",
 )
 SCRIPTS = (
-    "check.sh", "check_grok_template.py", "check_manifests.py",
-    "check_npm_package.py", "check_public_template.py", "cli_contract.py", "desk_doctor.py",
-    "opening_bell.py", "release_bump.py", "research_dataset.py", "stop_cost.py", "test_research_dataset.py", "test_check_grok_template.py", "test_check_manifests.py",
+    "account_read.py", "check.sh", "check_grok_template.py", "check_manifests.py",
+    "check_npm_package.py", "check_public_template.py", "cli_contract.py", "cli_journeys.py", "desk_doctor.py",
+    "opening_bell.py", "release_bump.py", "research_dataset.py", "standing_mandate.py", "stop_cost.py", "test_account_read.py", "test_research_dataset.py", "test_check_grok_template.py", "test_check_manifests.py",
     "test_check_npm_package.py", "test_check_public_template.py",
     "test_desk_doctor.py", "test_exchange_write_gate.py", "test_opening_bell.py", "test_order_rounding.py",
-    "test_release_bump.py",
+    "test_release_bump.py", "test_standing_mandate.py",
     "test_stop_cost.py",
 )
 SAFE_SCRIPTS = {"test": "bash scripts/check.sh", "prepack": "bash scripts/check.sh"}
@@ -94,6 +97,8 @@ def check(root):
         errors.append("package.json: version must match plugin.json")
     if package.get("license") != "MIT" or package.get("license") != plugin.get("license"):
         errors.append("package.json: license must be MIT and match plugin.json")
+    if package.get("homepage") != PRODUCT_HOMEPAGE:
+        errors.append("package.json: homepage must name the canonical product page")
     if package.get("repository") != {"type": "git", "url": f"git+{REPOSITORY}.git"}:
         errors.append("package.json: repository must name the canonical GitHub repository")
     if plugin.get("repository") != REPOSITORY:

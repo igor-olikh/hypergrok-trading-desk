@@ -565,7 +565,7 @@ class WriteGateWiringTest(unittest.TestCase):
     def test_hook_config_runs_the_ibkr_gate_next_to_the_original(self):
         with open(os.path.join(ROOT, "hooks", "exchange-write-gate.json"), encoding="utf-8") as handle:
             config = json.load(handle)
-        commands = [hook["command"] for entry in config["hooks"]["PreToolUse"] if entry["matcher"] == "Bash"
+        commands = [hook["command"] for entry in config["hooks"]["PreToolUse"] if "Bash" in entry["matcher"].split("|")
                     for hook in entry["hooks"]]
         self.assertTrue(any("hooks/exchange_write_gate.py" in command for command in commands))
         self.assertTrue(any("hooks/ibkr_write_gate.py" in command for command in commands))

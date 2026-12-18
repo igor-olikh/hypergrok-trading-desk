@@ -1,6 +1,6 @@
 # Skills
 
-Seventeen skills in the portable `SKILL.md` format (`name` and `description` frontmatter, body under 320 lines). Grok Bot installs them as shared skills from the pinned checkout. The [runtime guides](../README.md#also-runs-in-grok-build-cursor-claude-code-codex-and-gemini-cli) cover plugin and extension installation in Grok Build, Cursor, Claude Code, Codex and Gemini CLI. Start with `desk-operating-model`; install `hypergrok-bootstrap` to build the native Grok Bot desk.
+Seventeen skills in the portable `SKILL.md` format (`name` and `description` frontmatter, body under 320 lines). Grok Bot installs them as shared skills from the pinned checkout. The [runtime guides](../README.md#other-runtimes) cover plugin and extension installation in Grok Build, Cursor, Claude Code, Codex and Gemini CLI. Start with `desk-operating-model`; install `hypergrok-bootstrap` to build the native Grok Bot desk.
 
 ## Bootstrap
 
@@ -18,7 +18,7 @@ Seventeen skills in the portable `SKILL.md` format (`name` and `description` fro
 | [hyperliquid-orders](hyperliquid-orders/SKILL.md) | Limit, IOC, TP/SL with grouping, cloid, cancel, modify, rounding, response statuses, error strings | **yes** | Execution Trader |
 | [hyperliquid-positions](hyperliquid-positions/SKILL.md) | Leverage and margin mode, isolated margin, margin tiers, liquidation, closing, protection checks | **yes** (leverage, closes) | Execution Trader, Risk Manager (reads) |
 | [hyperliquid-websocket](hyperliquid-websocket/SKILL.md) | Live subscriptions, watch processes, heartbeat and supervision | no | Market Analyst, Execution Trader, Strategist |
-| [hyperliquid-advanced](hyperliquid-advanced/SKILL.md) | Dead-man's switch, TWAP, spot orders, expiresAfter, agent approval from code, sub-accounts, HIP-3, what the desk does not do | **yes** (some) | Execution Trader |
+| [hyperliquid-advanced](hyperliquid-advanced/SKILL.md) | Dead-man's switch, TWAP, trailing stops, scale orders, HIP-4 outcomes, priority and builder fees, spot orders, raw L1 actions, sub-accounts, HIP-3, guided procedures for fund moves | **yes** (some) | Execution Trader |
 | [hyperliquid-api-reference](hyperliquid-api-reference/SKILL.md) | Request and action reference, statuses, asset ids, tick/lot, rate limits, WS types, error strings, docs links | no | everyone |
 
 ## Desk skills (how the team works)

@@ -8,11 +8,19 @@ import json
 import os
 import re
 import sys
-import urllib.error
-import urllib.request
 from dataclasses import asdict, dataclass
 
-from cli_contract import ReadOnlyParser, add_network_arguments, describe, emit_error, network_settings
+from cli_contract import (
+    ReadOnlyParser,
+    add_network_arguments,
+    describe,
+    emit_error,
+    failure_text,
+    network_label,
+    network_settings,
+)
+from opening_bell import post_info
+import standing_mandate
 
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 # What the checkout says it ships, read from the two lists it already publishes
@@ -23,6 +31,12 @@ SKILL_INDEX = ("skills/README.md", re.compile(r"\[([a-z0-9-]+)\]\(\1/SKILL\.md\)
 # checkout and already kept honest by `scripts/check_grok_template.py`.
 TEMPLATE_MANIFEST = "template/grok-bot.json"
 AGENT_INDEX = ("SETUP.md", re.compile(r"`agents/([a-z0-9-]+)\.md`"))
+# A desk record holds an account address (20 bytes) and may quote a commit or
+# file hash. A 32-byte 0x value is an Ethereum private key and must not be stored.
+KEY_MATERIAL_RE = re.compile(
+    r"private.?key|secret\s*[:=]\s*\S+|\b0x[0-9a-fA-F]{64}\b",
+    re.IGNORECASE,
+)
 REQUIRED_DESK_DIRS = (
     "proposals",
     "briefs",
@@ -177,6 +191,8 @@ def check_repository(root: str) -> list[Check]:
 
 
 def check_workspace(root: str) -> list[Check]:
+    if not os.path.isdir(root):
+        return [Check("FAIL", "desk root", f"{root} is not a directory; pass the prepared trading-desk directory")]
     checks = []
     missing = [path for path in REQUIRED_DESK_DIRS if not os.path.isdir(os.path.join(root, path))]
     checks.append(result(not missing, "desk folders", "working folders present", f"missing: {', '.join(missing)}"))
@@ -187,40 +203,51 @@ def check_workspace(root: str) -> list[Check]:
     else:
         with open(desk_path, encoding="utf-8") as handle:
             text = handle.read()
-        safe = not re.search(r"private.?key|secret\s*[:=]\s*\S+", text, re.IGNORECASE)
+        safe = KEY_MATERIAL_RE.search(text) is None
         checks.append(result(safe, "desk record", "present; no key-like field detected", "contains a key-like field; remove secrets from disk"))
         if "risk limits: not yet written" in text or not os.path.isfile(os.path.join(root, "risk-limits.md")):
             checks.append(Check("WARN", "risk limits", "not written; desk remains research-only"))
         else:
             checks.append(Check("PASS", "risk limits", "risk-limits.md present"))
+        checks.append(check_mandate(root))
     return checks
 
 
+def check_mandate(root: str) -> Check:
+    """Report the optional standing mandate; an invalid block fails the doctor."""
+    report = standing_mandate.evaluate(root)
+    verdict, reasons = report["verdict"], "; ".join(report["reasons"])
+    if verdict in ("none", "revoked"):
+        return Check("PASS", "standing mandate", f"{verdict}; every send needs approval by ticket id")
+    if verdict == "valid":
+        mandate = report["mandate"]
+        above = [entry["field"] for entry in report["fields"] if entry.get("above_default")]
+        note = f"; above the default ceilings: {', '.join(above)}" if above else ""
+        return Check("PASS", "standing mandate", f"in force for {mandate['network']} {mandate['account']}, written {mandate['written']}, fingerprint {mandate['fingerprint']}{note}")
+    if verdict in ("expired", "suspended"):
+        return Check("WARN", "standing mandate", f"{verdict}: {reasons}; per-ticket approval applies")
+    return Check("FAIL", "standing mandate", f"{verdict}: {reasons}; per-ticket approval applies until you fix or remove the block")
+
+
 def check_public_api(base_url: str, timeout: float) -> Check:
-    request = urllib.request.Request(
-        f"{base_url.rstrip('/')}/info",
-        data=b'{"type":"allMids"}',
-        headers={"Content-Type": "application/json", "User-Agent": "hypergrok-desk-doctor/1.0"},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.load(response)
+        payload = post_info(base_url, {"type": "allMids"}, timeout, "hypergrok-desk-doctor/1.0")
         if not isinstance(payload, dict) or not payload.get("ETH"):
             return Check("FAIL", "public API", "allMids response did not contain ETH")
-        network = "mainnet" if base_url == "https://api.hyperliquid.xyz" else "testnet" if base_url == "https://api.hyperliquid-testnet.xyz" else "custom"
-        return Check("PASS", "public API", f"{network} /info allMids answered without a key")
-    except (OSError, urllib.error.URLError, json.JSONDecodeError) as exc:
-        return Check("FAIL", "public API", f"unavailable: {exc}")
+        return Check("PASS", "public API", f"{network_label(base_url)} /info allMids answered without a key")
+    except (OSError, json.JSONDecodeError) as exc:
+        return Check("FAIL", "public API", f"unavailable: {failure_text(exc)}")
 
 
 def render(checks: list[Check]) -> str:
     width = max(len(check.name) for check in checks)
     lines = ["HYPERGROK DESK DOCTOR", "READ ONLY · no key access · no writes", ""]
     lines.extend(f"{check.status:<4}  {check.name:<{width}}  {check.detail}" for check in checks)
-    failed = sum(check.status == "FAIL" for check in checks)
-    warned = sum(check.status == "WARN" for check in checks)
-    lines.extend(["", f"Result: {len(checks) - failed - warned} passed, {warned} warnings, {failed} failed."])
+    count = {status: sum(check.status == status for check in checks) for status in ("PASS", "WARN", "FAIL", "SKIP")}
+    # A skipped check proved nothing, so it is not counted as passed.
+    skipped = f", {count['SKIP']} skipped" if count["SKIP"] else ""
+    lines.extend(["", f"Result: {count['PASS']} passed, {count['WARN']} warning{'' if count['WARN'] == 1 else 's'}, "
+                      f"{count['FAIL']} failed{skipped}."])
     return "\n".join(lines)
 
 

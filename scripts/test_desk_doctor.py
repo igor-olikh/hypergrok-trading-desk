@@ -204,6 +204,18 @@ class DeskDoctorTest(unittest.TestCase):
             checks = desk_doctor.check_repository(root)
             self.assertTrue(any(check.status == "FAIL" and check.name == "setup pin" for check in checks), checks)
 
+    def test_result_line_does_not_count_a_skip_as_passed(self):
+        checks = [desk_doctor.Check("PASS", "release", "ok"), desk_doctor.Check("WARN", "risk limits", "not written"),
+                  desk_doctor.Check("SKIP", "public API", "offline mode")]
+        self.assertIn("Result: 1 passed, 1 warning, 0 failed, 1 skipped.", desk_doctor.render(checks))
+        self.assertIn("Result: 1 passed, 0 warnings, 0 failed.", desk_doctor.render(checks[:1]))
+
+    def test_missing_desk_root_is_named_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            checks = desk_doctor.check_workspace(os.path.join(root, "absent"))
+        self.assertEqual([(check.status, check.name) for check in checks], [("FAIL", "desk root")])
+        self.assertIn("is not a directory", checks[0].detail)
+
     def test_workspace_warns_without_record_but_does_not_fail(self):
         with tempfile.TemporaryDirectory() as root:
             for path in desk_doctor.REQUIRED_DESK_DIRS:
@@ -218,7 +230,62 @@ class DeskDoctorTest(unittest.TestCase):
             with open(os.path.join(root, "desk.md"), "w", encoding="utf-8") as handle:
                 handle.write("private key: should-never-be-here\n")
             checks = desk_doctor.check_workspace(root)
-            self.assertTrue(any(check.status == "FAIL" and check.name == "desk record" for check in checks))
+            failed = [check for check in checks if check.status == "FAIL" and check.name == "desk record"]
+            self.assertEqual(len(failed), 1)
+            self.assertNotIn("should-never-be-here", failed[0].detail)
+
+    def test_workspace_rejects_a_raw_private_key_without_echoing_it(self):
+        key = "0x" + "ab" * 32
+        with tempfile.TemporaryDirectory() as root:
+            for path in desk_doctor.REQUIRED_DESK_DIRS:
+                os.makedirs(os.path.join(root, path))
+            with open(os.path.join(root, "desk.md"), "w", encoding="utf-8") as handle:
+                handle.write(f"- pasted: {key}\n")
+            checks = desk_doctor.check_workspace(root)
+            failed = [check for check in checks if check.name == "desk record"]
+            self.assertEqual([check.status for check in failed], ["FAIL"])
+            self.assertNotIn(key, failed[0].detail)
+            self.assertNotIn(key, "\n".join(check.detail for check in checks))
+
+    def test_workspace_allows_an_address_commit_and_bare_hash(self):
+        with tempfile.TemporaryDirectory() as root:
+            for path in desk_doctor.REQUIRED_DESK_DIRS:
+                os.makedirs(os.path.join(root, path))
+            with open(os.path.join(root, "desk.md"), "w", encoding="utf-8") as handle:
+                handle.write(
+                    "- account: 0x" + "1" * 40 + "\n"
+                    "- instructions commit: " + "ab" * 20 + "\n"
+                    "- skill hash: " + "cd" * 32 + "\n"
+                    "- status: research-only; no API wallet provisioned\n"
+                )
+            record = next(check for check in desk_doctor.check_workspace(root) if check.name == "desk record")
+            self.assertEqual(record.status, "PASS", record)
+
+
+    def test_workspace_reports_the_standing_mandate(self):
+        import datetime as dt
+        import standing_mandate
+        today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+        block = ("## Standing mandate\n- network: testnet\n- account: 0x" + "1" * 40 + "\n- markets: all\n"
+                 "- max risk per trade: 3%\n- max total open risk: 6%\n- max leverage: 5x\n- daily loss stop: -2%\n"
+                 f"- written: {today}\n- acknowledgement: " + standing_mandate.ACKNOWLEDGEMENT.format(network="testnet") + "\n")
+        cases = (
+            ("- standing mandate: none\n", "PASS", "none"),
+            ("# Desk record\n\n" + block, "PASS", "above the default ceilings: max risk per trade"),
+            ("# Desk record\n\n" + block.replace("- max leverage: 5x\n", ""), "FAIL", "max leverage: missing"),
+            ("# Desk record\n\n" + block + "- standing mandate: revoked\n", "PASS", "revoked"),
+        )
+        for text, status, detail in cases:
+            with self.subTest(detail=detail), tempfile.TemporaryDirectory() as root:
+                for path in desk_doctor.REQUIRED_DESK_DIRS:
+                    os.makedirs(os.path.join(root, path))
+                with open(os.path.join(root, "desk.md"), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                check = next(check for check in desk_doctor.check_workspace(root) if check.name == "standing mandate")
+                self.assertEqual(check.status, status, check)
+                self.assertIn(detail, check.detail)
+                record = next(check for check in desk_doctor.check_workspace(root) if check.name == "desk record")
+                self.assertEqual(record.status, "PASS", "the mandate block must not look like key material")
 
 
 if __name__ == "__main__":
